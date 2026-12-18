@@ -92,12 +92,31 @@
       <section class="page" id="page-practice"><div class="page-heading"><p class="eyebrow">QUICK PRACTICE</p><h1>ミニテスト</h1><p class="lead">教材から短い問題セットを作り、理解度を確認します。</p></div><div class="panel coming-panel"><div class="coming-icon">?</div><h2>ミニテストを準備しています</h2><p>写真解析と問題生成を接続したあと、教材ごとに5問・10問・20問のテストを作れるようになります。</p><button class="secondary-btn" data-page="materials">教材を確認する</button></div></section>
       <section class="page" id="page-exam"><div class="page-heading"><p class="eyebrow">EXAM PREPARATION</p><h1>定期テスト対策</h1><p class="lead">複数の教材をまとめて、本番を意識した模擬テストに挑戦します。</p></div><div class="panel coming-panel"><div class="coming-icon orange-bg">▣</div><h2>テスト対策を準備しています</h2><p>試験時間・配点・難易度・出題形式を設定できる模擬テストを実装予定です。</p><button class="secondary-btn" data-page="materials">教材を確認する</button></div></section>
       <section class="page" id="page-analysis"><div class="page-heading"><p class="eyebrow">LEARNING INSIGHTS</p><h1>学習分析</h1><p class="lead">学習の積み重ねと、得意・苦手な単元を見える化します。</p></div><div class="panel coming-panel"><div class="coming-icon green-bg">⌁</div><h2>学習データを集めています</h2><p>テストを解くと、教科別・単元別の正答率や復習の優先順位を確認できるようになります。</p></div></section>
-      <section class="page" id="page-settings"><div class="page-heading"><p class="eyebrow">PREFERENCES</p><h1>設定</h1><p class="lead">アカウントやアプリの設定を管理します。</p></div><div class="panel settings-panel"><div><strong>アカウント</strong><p class="muted">現在はゲスト状態です。Firebase Authentication接続時に登録・ログインを追加します。</p></div><div class="settings-row"><span>アプリ名</span><strong>STUDY AI</strong></div><div class="settings-row"><span>バージョン</span><strong>0.1.0 — 初期画面</strong></div></div></section>
+      <section class="page" id="page-settings"><div class="page-heading"><p class="eyebrow">PREFERENCES</p><h1>設定</h1><p class="lead">アカウントやアプリの設定を管理します。</p></div><div class="panel settings-panel">
+          <div><strong>アカウント</strong><p class="muted" id="authStatus">Firebaseに接続しています…</p></div>
+          <div id="authSignedOut">
+            <label class="field-label" for="authEmail">メールアドレス</label>
+            <input class="form-input" id="authEmail" type="email" autocomplete="email" placeholder="メールアドレス">
+            <label class="field-label" for="authPassword">パスワード</label>
+            <input class="form-input" id="authPassword" type="password" autocomplete="current-password" placeholder="6文字以上">
+            <div class="form-actions">
+              <button class="secondary-btn" id="signUpButton">新規登録</button>
+              <button class="primary-btn" id="signInButton">ログイン</button>
+            </div>
+            <p class="form-hint">ゲストのままでも画面を利用できます。登録すると、今後の学習データをアカウントに保存できるようになります。</p>
+          </div>
+          <div id="authSignedIn" hidden>
+            <div class="settings-row"><span>ログイン中</span><strong id="authUserEmail"></strong></div>
+            <button class="secondary-btn" id="signOutButton">ログアウト</button>
+          </div>
+          <div class="settings-row"><span>アプリ名</span><strong>STUDY AI</strong></div>
+          <div class="settings-row"><span>バージョン</span><strong>0.2.0 — Firebase認証接続</strong></div>
+        </div></section>
 
       <footer class="footer"><span>STUDY AI</span><span>自分のペースで、一歩ずつ。</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="./js/app.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
