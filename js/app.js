@@ -1,3 +1,11 @@
+import { auth } from "./firebase.js";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
 (() => {
   const pages = ["home","materials","create","practice","exam","analysis","settings"];
   const titles = {home:"ホーム",materials:"教材ライブラリ",create:"教材を作成",practice:"ミニテスト",exam:"定期テスト対策",analysis:"学習分析",settings:"設定"};
@@ -11,7 +19,7 @@
     toast.textContent = message;
     toast.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
   }
   function navigate(page) {
     if (!pages.includes(page)) return;
@@ -90,4 +98,55 @@
     renderMaterials(); navigate("materials"); showToast("教材を仮保存しました");
   });
   renderMaterials();
+
+  function setAuthView(user) {
+    $("authSignedOut").hidden = !!user;
+    $("authSignedIn").hidden = !user;
+    $("authStatus").textContent = user ? "Firebase Authenticationに接続済みです。" : "ゲスト状態です。メールアドレスで登録・ログインできます。";
+    $("authUserEmail").textContent = user?.email || "";
+    const mini = document.querySelector(".profile-mini");
+    if (mini) {
+      mini.querySelector("strong").textContent = user ? (user.email || "ログイン中") : "ゲスト";
+      mini.querySelector("small").textContent = user ? "アカウントで利用中" : "学習を始めましょう";
+    }
+  }
+  function authErrorMessage(error) {
+    const messages = {
+      "auth/email-already-in-use":"このメールアドレスはすでに登録されています。",
+      "auth/invalid-email":"メールアドレスの形式を確認してください。",
+      "auth/weak-password":"パスワードは6文字以上にしてください。",
+      "auth/invalid-credential":"メールアドレスまたはパスワードが違います。",
+      "auth/user-disabled":"このアカウントは利用できません。",
+      "auth/too-many-requests":"試行回数が多すぎます。少し時間をおいてください。",
+      "auth/operation-not-allowed":"Firebaseコンソールでメール/パスワード認証を有効にしてください。",
+      "auth/network-request-failed":"通信に失敗しました。接続を確認してください。"
+    };
+    return messages[error.code] || "認証に失敗しました：" + (error.message || error.code);
+  }
+  $("signUpButton").addEventListener("click", async () => {
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    if (!email || !password) { showToast("メールアドレスとパスワードを入力してください"); return; }
+    try {
+      await createUserWithEmailAndPassword(auth,email,password);
+      showToast("アカウントを作成しました");
+    } catch (error) { showToast(authErrorMessage(error)); }
+  });
+  $("signInButton").addEventListener("click", async () => {
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    if (!email || !password) { showToast("メールアドレスとパスワードを入力してください"); return; }
+    try {
+      await signInWithEmailAndPassword(auth,email,password);
+      showToast("ログインしました");
+    } catch (error) { showToast(authErrorMessage(error)); }
+  });
+  $("signOutButton").addEventListener("click", async () => {
+    try { await signOut(auth); showToast("ログアウトしました"); }
+    catch (error) { showToast("ログアウトに失敗しました"); }
+  });
+  onAuthStateChanged(auth, setAuthView, () => {
+    $("authStatus").textContent = "Firebaseに接続できません。設定を確認してください。";
+    showToast("Firebaseへの接続を確認できませんでした");
+  });
 })();
