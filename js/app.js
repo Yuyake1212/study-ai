@@ -1,25 +1,24 @@
-import { auth } from "./firebase.js";
+import { auth, db } from "./firebase.js";
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged
+  createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {
+  collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 (() => {
   const pages = ["home","materials","create","practice","exam","analysis","settings"];
   const titles = {home:"ホーム",materials:"教材ライブラリ",create:"教材を作成",practice:"ミニテスト",exam:"定期テスト対策",analysis:"学習分析",settings:"設定"};
-  const $ = (id) => document.getElementById(id);
-  let materials = [];
-  let selectedImage = "";
-  let toastTimer;
+  const $ = id => document.getElementById(id);
+  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer;
+  const LOCAL_KEY = "study-ai-materials-v1";
 
   function showToast(message) {
-    const toast = $("toast");
-    toast.textContent = message;
-    toast.classList.add("show");
+    $("toast").textContent = message;
+    $("toast").classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3000);
   }
   function navigate(page) {
     if (!pages.includes(page)) return;
@@ -29,89 +28,152 @@ import {
     $("sidebar").classList.remove("open");
     window.scrollTo({top:0,behavior:"smooth"});
   }
-  document.addEventListener("click", (event) => {
+  document.addEventListener("click", event => {
     const target = event.target.closest("[data-page]");
     if (target) { event.preventDefault(); navigate(target.dataset.page); }
   });
   $("mobileMenu").addEventListener("click", () => $("sidebar").classList.toggle("open"));
   $("todayLabel").textContent = new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"short"}).format(new Date());
 
-  function pickImage(input) {
-    const file = input.files && input.files[0];
+  async function compressImage(file) {
+    const bitmap = await createImageBitmap(file);
+    let width = bitmap.width, height = bitmap.height;
+    const maxSide = 1280;
+    if (Math.max(width,height) > maxSide) {
+      const scale = maxSide / Math.max(width,height);
+      width = Math.round(width * scale); height = Math.round(height * scale);
+    }
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    for (let attempt=0; attempt<7; attempt++) {
+      canvas.width = width; canvas.height = height;
+      ctx.drawImage(bitmap,0,0,width,height);
+      const quality = Math.max(.42,.76 - attempt*.055);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/jpeg",quality));
+      if (!blob) throw new Error("画像を圧縮できませんでした");
+      if (blob.size <= 470 * 1024) {
+        const dataUrl = await new Promise((resolve,reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        bitmap.close();
+        return dataUrl;
+      }
+      width = Math.round(width*.88); height = Math.round(height*.88);
+    }
+    bitmap.close();
+    throw new Error("写真の容量を小さくできませんでした。別の写真をお試しください。");
+  }
+  function showPreview(dataUrl) {
+    selectedImage = dataUrl;
+    $("photoPreview").hidden = false;
+    $("photoPreview").replaceChildren();
+    const img = document.createElement("img");
+    img.src = dataUrl; img.alt = "教材写真のプレビュー";
+    $("photoPreview").appendChild(img);
+  }
+  async function pickImage(input) {
+    const file = input.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) { showToast("画像ファイルを選択してください"); return; }
-    if (file.size > 8 * 1024 * 1024) { showToast("画像は8MB以下にしてください"); input.value=""; return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      selectedImage = reader.result;
-      $("photoPreview").hidden = false;
-      $("photoPreview").innerHTML = "";
-      const img = document.createElement("img");
-      img.src = selectedImage;
-      img.alt = "選択した教材のプレビュー";
-      $("photoPreview").appendChild(img);
-      showToast("写真を読み込みました");
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 15*1024*1024) { showToast("元の写真は15MB以下にしてください"); input.value=""; return; }
+    try {
+      showToast("写真を圧縮しています…");
+      const data = await compressImage(file);
+      showPreview(data);
+      showToast("写真を読み込みました（容量を圧縮済み）");
+    } catch (error) { showToast(error.message || "写真を読み込めませんでした"); }
+    input.value = "";
   }
   $("homeUpload").addEventListener("click", () => $("homeFile").click());
-  $("homeFile").addEventListener("change", (e) => { pickImage(e.target); if(e.target.files.length) navigate("create"); });
+  $("homeCamera").addEventListener("click", () => $("homeCameraFile").click());
+  $("homeFile").addEventListener("change", async e => { await pickImage(e.target); if(selectedImage) navigate("create"); });
+  $("homeCameraFile").addEventListener("change", async e => { await pickImage(e.target); if(selectedImage) navigate("create"); });
   $("selectPhoto").addEventListener("click", () => $("materialPhoto").click());
-  $("materialPhoto").addEventListener("change", (e) => pickImage(e.target));
+  $("takePhoto").addEventListener("click", () => $("cameraPhoto").click());
+  $("materialPhoto").addEventListener("change", e => pickImage(e.target));
+  $("cameraPhoto").addEventListener("change", e => pickImage(e.target));
 
   function renderMaterials() {
     $("materialCount").textContent = materials.length;
-    const query = ($("materialSearch").value || "").trim().toLowerCase();
-    const filtered = materials.filter(m => (m.title+" "+m.subject+" "+m.unit).toLowerCase().includes(query));
-    const list = $("materialsList");
-    list.innerHTML = "";
+    const term = ($("materialSearch").value || "").trim().toLowerCase();
+    const filtered = materials.filter(m => [m.title,m.subject,m.unit,m.text].join(" ").toLowerCase().includes(term));
+    const list = $("materialsList"); list.replaceChildren();
     if (!filtered.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty-state";
-      empty.innerHTML = '<div class="empty-icon">▤</div><strong>'+(query?"該当する教材がありません":"教材がありません")+'</strong><p>'+(query?"検索条件を変えてみてください":"写真や教材を追加すると、ここに表示されます。")+'</p>';
-      list.appendChild(empty);
-      return;
+      const empty = document.createElement("div"); empty.className="empty-state";
+      const icon=document.createElement("div"); icon.className="empty-icon"; icon.textContent="▤";
+      const strong=document.createElement("strong"); strong.textContent=term?"該当する教材がありません":"教材がありません";
+      const p=document.createElement("p"); p.textContent=term?"検索条件を変えてみてください":"写真や教材を追加すると、ここに表示されます。";
+      empty.append(icon,strong,p); list.appendChild(empty); return;
     }
     filtered.forEach(material => {
-      const item = document.createElement("article");
-      item.className = "material-item";
-      if (material.image) {
-        const img = document.createElement("img"); img.className="material-thumb"; img.src=material.image; img.alt=""; item.appendChild(img);
-      } else {
-        const thumb = document.createElement("div"); thumb.className="material-thumb"; thumb.style.display="grid"; thumb.style.placeItems="center"; thumb.textContent="▤"; item.appendChild(thumb);
-      }
-      const info = document.createElement("div"); info.className="material-info";
-      const title = document.createElement("strong"); title.textContent=material.title;
-      const meta = document.createElement("small"); meta.textContent=[material.subject,material.unit].filter(Boolean).join(" ・ ") || "教科未設定";
+      const item=document.createElement("article"); item.className="material-item";
+      if(material.image){const img=document.createElement("img");img.className="material-thumb";img.src=material.image;img.alt="";item.appendChild(img);}
+      else{const thumb=document.createElement("div");thumb.className="material-thumb";thumb.textContent="▤";item.appendChild(thumb);}
+      const info=document.createElement("div");info.className="material-info";
+      const title=document.createElement("strong");title.textContent=material.title;
+      const meta=document.createElement("small");meta.textContent=[material.subject,material.unit].filter(Boolean).join(" ・ ")||"教科未設定";
       info.append(title,meta);
-      const del = document.createElement("button"); del.className="delete-btn"; del.textContent="削除"; del.addEventListener("click",()=>{materials=materials.filter(m=>m.id!==material.id);renderMaterials();showToast("教材を削除しました");});
-      item.append(info,del); list.appendChild(item);
+      if(material.text){const snippet=document.createElement("small");snippet.className="material-snippet";snippet.textContent=material.text;info.appendChild(snippet);}
+      const del=document.createElement("button");del.className="delete-btn";del.textContent="削除";
+      del.addEventListener("click",async()=>{if(!confirm("この教材を削除しますか？"))return;try{if(currentUser)await deleteDoc(doc(db,"users",currentUser.uid,"materials",material.id));else{materials=materials.filter(m=>m.id!==material.id);saveLocal();renderMaterials();}showToast("教材を削除しました");}catch(e){showToast("削除できませんでした。通信を確認してください");}});
+      item.append(info,del);list.appendChild(item);
     });
   }
-  $("materialSearch").addEventListener("input", renderMaterials);
-  $("saveMaterial").addEventListener("click", () => {
-    const title = $("materialTitle").value.trim();
-    if (!title) { showToast("教材名を入力してください"); $("materialTitle").focus(); return; }
-    materials.unshift({id:Date.now(),title,subject:$("materialSubject").value,unit:$("materialUnit").value.trim(),image:selectedImage});
-    $("materialTitle").value=""; $("materialSubject").value=""; $("materialUnit").value="";
-    $("materialPhoto").value=""; $("photoPreview").hidden=true; $("photoPreview").innerHTML=""; selectedImage="";
-    renderMaterials(); navigate("materials"); showToast("教材を仮保存しました");
-  });
-  renderMaterials();
+  function saveLocal(){try{localStorage.setItem(LOCAL_KEY,JSON.stringify(materials));}catch(e){showToast("端末内の保存容量が不足しています");}}
+  $("materialSearch").addEventListener("input",renderMaterials);
 
-  function setAuthView(user) {
-    $("authSignedOut").hidden = !!user;
-    $("authSignedIn").hidden = !user;
-    $("authStatus").textContent = user ? "Firebase Authenticationに接続済みです。" : "ゲスト状態です。メールアドレスで登録・ログインできます。";
-    $("authUserEmail").textContent = user?.email || "";
-    const mini = document.querySelector(".profile-mini");
-    if (mini) {
-      mini.querySelector("strong").textContent = user ? (user.email || "ログイン中") : "ゲスト";
-      mini.querySelector("small").textContent = user ? "アカウントで利用中" : "学習を始めましょう";
+  $("saveMaterial").addEventListener("click",async()=>{
+    const title=$("materialTitle").value.trim();
+    if(!title){showToast("教材名を入力してください");$("materialTitle").focus();return;}
+    const record={title,subject:$("materialSubject").value,unit:$("materialUnit").value.trim(),image:selectedImage,text:$("materialText").value.trim(),createdAt:Date.now()};
+    const button=$("saveMaterial");button.disabled=true;button.textContent="保存中…";
+    try{
+      if(currentUser){
+        await addDoc(collection(db,"users",currentUser.uid,"materials"),record);
+        showToast("教材をFirestoreに保存しました");
+      }else{
+        record.id="local-"+Date.now();materials.unshift(record);saveLocal();renderMaterials();
+        showToast("この端末に保存しました。別端末同期にはログインが必要です");
+      }
+      $("materialTitle").value="";$("materialSubject").value="";$("materialUnit").value="";
+      $("materialText").value="";$("materialPhoto").value="";$("cameraPhoto").value="";
+      $("photoPreview").hidden=true;$("photoPreview").replaceChildren();selectedImage="";
+      navigate("materials");
+    }catch(error){
+      console.error(error);
+      showToast(error.code==="permission-denied"?"Firestoreのセキュリティルールを確認してください":"保存できませんでした。通信・Firestore設定を確認してください");
+    }finally{button.disabled=false;button.textContent="教材を保存";}
+  });
+
+  function setAuthView(user){
+    currentUser=user;
+    $("authSignedOut").hidden=!!user;$("authSignedIn").hidden=!user;
+    $("authStatus").textContent=user?"ログイン済みです。教材はFirestoreに同期されます。":"ゲスト状態です。教材はこの端末内に保存されます。";
+    $("authUserEmail").textContent=user?.email||"";
+    const mini=document.querySelector(".profile-mini");
+    if(mini){mini.querySelector("strong").textContent=user?(user.email||"ログイン中"):"ゲスト";mini.querySelector("small").textContent=user?"クラウド同期 ON":"この端末に保存";}
+    if(stopMaterials){stopMaterials();stopMaterials=null;}
+    if(user){
+      $("authStatus").textContent="教材をクラウドから読み込んでいます…";
+      const q=query(collection(db,"users",user.uid,"materials"),orderBy("createdAt","desc"));
+      stopMaterials=onSnapshot(q,snapshot=>{
+        materials=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+        $("authStatus").textContent="Firestore同期中。別端末でも同じ教材を確認できます。";
+        renderMaterials();
+      },error=>{
+        console.error(error);$("authStatus").textContent="Firestoreを読み込めません。データベースとルールを確認してください。";
+        showToast("教材の同期に失敗しました");
+      });
+    }else{
+      try{materials=JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]");}catch{materials=[];}
+      renderMaterials();
     }
   }
-  function authErrorMessage(error) {
-    const messages = {
+  function authErrorMessage(error){
+    const messages={
       "auth/email-already-in-use":"このメールアドレスはすでに登録されています。",
       "auth/invalid-email":"メールアドレスの形式を確認してください。",
       "auth/weak-password":"パスワードは6文字以上にしてください。",
@@ -120,33 +182,21 @@ import {
       "auth/too-many-requests":"試行回数が多すぎます。少し時間をおいてください。",
       "auth/operation-not-allowed":"Firebaseコンソールでメール/パスワード認証を有効にしてください。",
       "auth/network-request-failed":"通信に失敗しました。接続を確認してください。"
-    };
-    return messages[error.code] || "認証に失敗しました：" + (error.message || error.code);
+    };return messages[error.code]||"認証に失敗しました："+(error.message||error.code);
   }
-  $("signUpButton").addEventListener("click", async () => {
-    const email = $("authEmail").value.trim();
-    const password = $("authPassword").value;
-    if (!email || !password) { showToast("メールアドレスとパスワードを入力してください"); return; }
-    try {
-      await createUserWithEmailAndPassword(auth,email,password);
-      showToast("アカウントを作成しました");
-    } catch (error) { showToast(authErrorMessage(error)); }
+  $("signUpButton").addEventListener("click",async()=>{
+    const email=$("authEmail").value.trim(),password=$("authPassword").value;
+    if(!email||!password){showToast("メールアドレスとパスワードを入力してください");return;}
+    try{await createUserWithEmailAndPassword(auth,email,password);showToast("アカウントを作成しました");}
+    catch(e){showToast(authErrorMessage(e));}
   });
-  $("signInButton").addEventListener("click", async () => {
-    const email = $("authEmail").value.trim();
-    const password = $("authPassword").value;
-    if (!email || !password) { showToast("メールアドレスとパスワードを入力してください"); return; }
-    try {
-      await signInWithEmailAndPassword(auth,email,password);
-      showToast("ログインしました");
-    } catch (error) { showToast(authErrorMessage(error)); }
+  $("signInButton").addEventListener("click",async()=>{
+    const email=$("authEmail").value.trim(),password=$("authPassword").value;
+    if(!email||!password){showToast("メールアドレスとパスワードを入力してください");return;}
+    try{await signInWithEmailAndPassword(auth,email,password);showToast("ログインしました");}
+    catch(e){showToast(authErrorMessage(e));}
   });
-  $("signOutButton").addEventListener("click", async () => {
-    try { await signOut(auth); showToast("ログアウトしました"); }
-    catch (error) { showToast("ログアウトに失敗しました"); }
-  });
-  onAuthStateChanged(auth, setAuthView, () => {
-    $("authStatus").textContent = "Firebaseに接続できません。設定を確認してください。";
-    showToast("Firebaseへの接続を確認できませんでした");
-  });
+  $("signOutButton").addEventListener("click",async()=>{try{await signOut(auth);showToast("ログアウトしました");}catch(e){showToast("ログアウトに失敗しました");}});
+  onAuthStateChanged(auth,setAuthView,()=>{ $("authStatus").textContent="Firebaseに接続できません。設定を確認してください。";showToast("Firebaseへの接続を確認できませんでした");});
+  renderMaterials();
 })();
