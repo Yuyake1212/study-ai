@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fa">
+  <meta name="description" content="写真から教材を整理し、ミニテストや定期テスト対策ができる学習アプリ">
+  <title>STUDY AI — 学びを、整理する。</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" data-page="home" aria-label="STUDY AI ホーム">
+        <span class="brand-mark">s.</span><span class="brand-name">study<span>ai</span></span>
+      </a>
+      <div class="side-label">MENU</div>
+      <nav class="side-nav" aria-label="メインメニュー">
+        <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span>ホーム</button>
+        <button class="nav-item" data-page="materials"><span class="nav-icon">▤</span>教材ライブラリ</button>
+        <button class="nav-item" data-page="create"><span class="nav-icon">＋</span>教材を作成</button>
+        <button class="nav-item" data-page="practice"><span class="nav-icon">◎</span>ミニテスト</button>
+        <button class="nav-item" data-page="exam"><span class="nav-icon">▣</span>定期テスト対策</button>
+        <button class="nav-item" data-page="analysis"><span class="nav-icon">⌁</span>学習分析</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-label">ACCOUNT</div>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>設定</button>
+        <div class="profile-mini"><div class="avatar">学</div><div><strong>ゲスト</strong><small>学習を始めましょう</small></div></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="メニューを開く">☰</button>
+        <div class="breadcrumb">STUDY SPACE <span>/</span> <strong id="breadcrumbCurrent">ホーム</strong></div>
+        <div class="top-actions"><span class="today" id="todayLabel"></span><button class="avatar top-avatar" data-page="settings" aria-label="設定">学</button></div>
+      </header>
+
+      <section class="page active" id="page-home">
+        <div class="welcome-row">
+          <div><p class="eyebrow">YOUR LEARNING SPACE</p><h1>学びを、<span class="accent-text">整理する。</span></h1><p class="lead">教材を取り込んで、自分に合ったテスト対策を始めましょう。</p></div>
+          <button class="primary-btn" data-page="create">＋ 教材を追加する</button>
+        </div>
+        <div class="overview-grid">
+          <article class="overview-card"><span class="card-kicker">MY MATERIALS</span><div class="metric-row"><strong id="materialCount">0</strong><span class="metric-unit">教材</span></div><p>登録した学習教材</p></article>
+          <article class="overview-card"><span class="card-kicker">QUIZ COMPLETED</span><div class="metric-row"><strong>0</strong><span class="metric-unit">回</span></div><p>これまでのミニテスト</p></article>
+          <article class="overview-card"><span class="card-kicker">STUDY STREAK</span><div class="metric-row"><strong>—</strong><span class="metric-unit">日</span></div><p>学習記録はこれから</p></article>
+        </div>
+        <div class="home-columns">
+          <section class="panel upload-panel">
+            <div class="section-heading"><div><p class="eyebrow">GET STARTED</p><h2>写真から教材を作る</h2></div><span class="step-number">01</span></div>
+            <p class="muted">教科書・ノート・プリントを取り込んで、あなただけの学習教材に。</p>
+            <button class="upload-drop" id="homeUpload"><span class="upload-symbol">↑</span><strong>写真を選択する</strong><small>JPG・PNG・WEBPに対応</small></button>
+            <input type="file" id="homeFile" accept="image/*" hidden>
+            <div class="inline-note">写真の解析・問題生成機能は、AI接続の段階で追加します。</div>
+          </section>
+          <section class="panel quick-panel">
+            <div class="section-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>学習メニュー</h2></div></div>
+            <button class="quick-link" data-page="practice"><span class="quick-icon blue">?</span><span><strong>ミニテスト</strong><small>短い問題で理解度をチェック</small></span><b>→</b></button>
+            <button class="quick-link" data-page="exam"><span class="quick-icon orange">▣</span><span><strong>定期テスト対策</strong><small>テスト範囲をまとめて演習</small></span><b>→</b></button>
+            <button class="quick-link" data-page="materials"><span class="quick-icon green">▤</span><span><strong>教材ライブラリ</strong><small>登録した教材を確認</small></span><b>→</b></button>
+          </section>
+        </div>
+        <section class="panel recent-panel"><div class="section-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>最近の教材</h2></div><button class="text-btn" data-page="materials">すべて見る →</button></div><div class="empty-state"><div class="empty-icon">▤</div><strong>教材はまだありません</strong><p>最初の写真を追加して、学習を始めましょう。</p><button class="secondary-btn" data-page="create">教材を追加する</button></div></section>
+      </section>
+
+      <section class="page" id="page-materials">
+        <div class="page-heading"><p class="eyebrow">YOUR LIBRARY</p><h1>教材ライブラリ</h1><p class="lead">教科や単元ごとに、学習教材をまとめて管理します。</p></div>
+        <div class="toolbar"><input class="search-input" id="materialSearch" placeholder="教材名で検索"><button class="primary-btn" data-page="create">＋ 教材を追加</button></div>
+        <div id="materialsList" class="material-list"><div class="empty-state"><div class="empty-icon">▤</div><strong>教材がありません</strong><p>写真や教材を追加すると、ここに表示されます。</p><button class="secondary-btn" data-page="create">最初の教材を作る</button></div></div>
+      </section>
+
+      <section class="page" id="page-create">
+        <div class="page-heading"><p class="eyebrow">NEW MATERIAL</p><h1>教材を作成</h1><p class="lead">写真を選び、教科と単元を登録します。</p></div>
+        <div class="create-layout">
+          <section class="panel form-panel">
+            <label class="field-label" for="materialTitle">教材名</label><input class="form-input" id="materialTitle" placeholder="例：一次関数のまとめ">
+            <div class="field-grid"><div><label class="field-label" for="materialSubject">教科</label><select class="form-input" id="materialSubject"><option value="">教科を選択</option><option>国語</option><option>数学</option><option>英語</option><option>理科</option><option>社会</option><option>その他</option></select></div><div><label class="field-label" for="materialUnit">単元・範囲</label><input class="form-input" id="materialUnit" placeholder="例：一次関数"></div></div>
+            <label class="field-label">教材の写真</label><button class="upload-drop large-drop" id="selectPhoto"><span class="upload-symbol">↑</span><strong>写真を選択、またはここから追加</strong><small>JPG・PNG・WEBP</small></button><input type="file" id="materialPhoto" accept="image/*" hidden>
+            <div id="photoPreview" class="photo-preview" hidden></div>
+            <div class="form-actions"><button class="secondary-btn" data-page="materials">キャンセル</button><button class="primary-btn" id="saveMaterial">教材を保存</button></div>
+            <p class="form-hint">現在は画面の動作確認用に、このブラウザ内へ仮保存します。アカウント間の同期はFirebase接続後に実装します。</p>
+          </section>
+          <aside class="side-explainer"><span class="step-number">TIP</span><h3>写真をきれいに撮るコツ</h3><ul><li>文字がはっきり読める明るさで撮影</li><li>ページ全体が入るようにする</li><li>影や反射をできるだけ避ける</li></ul></aside>
+        </div>
+      </section>
+
+      <section class="page" id="page-practice"><div class="page-heading"><p class="eyebrow">QUICK PRACTICE</p><h1>ミニテスト</h1><p class="lead">教材から短い問題セットを作り、理解度を確認します。</p></div><div class="panel coming-panel"><div class="coming-icon">?</div><h2>ミニテストを準備しています</h2><p>写真解析と問題生成を接続したあと、教材ごとに5問・10問・20問のテストを作れるようになります。</p><button class="secondary-btn" data-page="materials">教材を確認する</button></div></section>
+      <section class="page" id="page-exam"><div class="page-heading"><p class="eyebrow">EXAM PREPARATION</p><h1>定期テスト対策</h1><p class="lead">複数の教材をまとめて、本番を意識した模擬テストに挑戦します。</p></div><div class="panel coming-panel"><div class="coming-icon orange-bg">▣</div><h2>テスト対策を準備しています</h2><p>試験時間・配点・難易度・出題形式を設定できる模擬テストを実装予定です。</p><button class="secondary-btn" data-page="materials">教材を確認する</button></div></section>
+      <section class="page" id="page-analysis"><div class="page-heading"><p class="eyebrow">LEARNING INSIGHTS</p><h1>学習分析</h1><p class="lead">学習の積み重ねと、得意・苦手な単元を見える化します。</p></div><div class="panel coming-panel"><div class="coming-icon green-bg">⌁</div><h2>学習データを集めています</h2><p>テストを解くと、教科別・単元別の正答率や復習の優先順位を確認できるようになります。</p></div></section>
+      <section class="page" id="page-settings"><div class="page-heading"><p class="eyebrow">PREFERENCES</p><h1>設定</h1><p class="lead">アカウントやアプリの設定を管理します。</p></div><div class="panel settings-panel"><div><strong>アカウント</strong><p class="muted">現在はゲスト状態です。Firebase Authentication接続時に登録・ログインを追加します。</p></div><div class="settings-row"><span>アプリ名</span><strong>STUDY AI</strong></div><div class="settings-row"><span>バージョン</span><strong>0.1.0 — 初期画面</strong></div></div></section>
+
+      <footer class="footer"><span>STUDY AI</span><span>自分のペースで、一歩ずつ。</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./js/app.js"></script>
+</body>
+</html>
