@@ -11,7 +11,7 @@ import {
   const pages = ["home","materials","create","practice","exam","analysis","settings"];
   const titles = {home:"ホーム",materials:"教材ライブラリ",create:"教材を作成",practice:"ミニテスト",exam:"定期テスト対策",analysis:"学習分析",settings:"設定"};
   const $ = id => document.getElementById(id);
-  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer, cameraStream = null;
+  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer, cameraStream = null, ocrWorker = null, ocrBusy = false;
   const LOCAL_KEY = "study-ai-materials-v1";
 
   function showToast(message) {
@@ -68,6 +68,8 @@ import {
   }
   function showPreview(dataUrl) {
     selectedImage = dataUrl;
+    $("ocrButton").disabled = false;
+    $("ocrStatus").textContent = "写真を読み取る準備ができました";
     $("photoPreview").hidden = false;
     $("photoPreview").replaceChildren();
     const img = document.createElement("img");
@@ -136,6 +138,56 @@ import {
     await pickImage(input);
     navigate("create");
   }
+  async function runOCR() {
+    if (!selectedImage || ocrBusy) return;
+    if (!window.Tesseract) {
+      showToast("OCRライブラリを読み込めませんでした。ページを再読み込みしてください");
+      return;
+    }
+    const button = $("ocrButton");
+    const status = $("ocrStatus");
+    ocrBusy = true;
+    button.disabled = true;
+    button.textContent = "読み取り中…";
+    status.textContent = "OCRエンジンを準備しています…";
+    try {
+      if (!ocrWorker) {
+        ocrWorker = await window.Tesseract.createWorker("jpn+eng", 1, {
+          logger: message => {
+            if (message.status === "loading language traineddata") {
+              status.textContent = "日本語データを読み込んでいます… " + Math.round((message.progress || 0) * 100) + "%";
+            } else if (message.status === "initializing tesseract") {
+              status.textContent = "文字認識エンジンを初期化しています…";
+            }
+          }
+        });
+      }
+      status.textContent = "写真の文字を解析しています…";
+      const result = await ocrWorker.recognize(selectedImage);
+      const recognized = (result.data.text || "").trim();
+      if (!recognized) {
+        status.textContent = "文字を読み取れませんでした。写真を明るくして撮り直してください";
+        showToast("文字を認識できませんでした");
+      } else {
+        const field = $("materialText");
+        field.value = field.value.trim()
+          ? field.value.trim() + "\\n\\n" + recognized
+          : recognized;
+        status.textContent = "読み取り完了。文章を確認・編集してください";
+        showToast("写真から文字を読み取りました");
+        field.focus();
+      }
+    } catch (error) {
+      console.error("OCR error:", error);
+      status.textContent = "読み取りに失敗しました。通信を確認して再試行してください";
+      showToast("OCRに失敗しました。時間をおいて再試行してください");
+    } finally {
+      ocrBusy = false;
+      button.disabled = !selectedImage;
+      button.textContent = "写真から文字を読み取る";
+    }
+  }
+  $("ocrButton").addEventListener("click", runOCR);
   $("homeUpload").addEventListener("click", () => $("homeFile").click());
   $("homeCamera").addEventListener("click", () => { navigate("create"); openCamera(); });
   $("homeFile").addEventListener("change", async e => { await pickImage(e.target); if(selectedImage) navigate("create"); });
@@ -218,7 +270,7 @@ import {
       }
       $("materialTitle").value="";$("materialSubject").value="";$("materialUnit").value="";
       $("materialText").value="";$("materialPhoto").value="";$("cameraPhoto").value="";
-      $("photoPreview").hidden=true;$("photoPreview").replaceChildren();selectedImage="";
+      $("photoPreview").hidden=true;$("photoPreview").replaceChildren();selectedImage="";$("ocrButton").disabled=true;$("ocrStatus").textContent="写真を追加するとOCRを使えます";
       navigate("materials");
     }catch(error){
       console.error(error);
