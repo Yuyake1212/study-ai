@@ -11,7 +11,7 @@ import {
   const pages = ["home","materials","create","practice","exam","analysis","settings"];
   const titles = {home:"ホーム",materials:"教材ライブラリ",create:"教材を作成",practice:"ミニテスト",exam:"定期テスト対策",analysis:"学習分析",settings:"設定"};
   const $ = id => document.getElementById(id);
-  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer;
+  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer, cameraStream = null;
   const LOCAL_KEY = "study-ai-materials-v1";
 
   function showToast(message) {
@@ -87,14 +87,68 @@ import {
     } catch (error) { showToast(error.message || "写真を読み込めませんでした"); }
     input.value = "";
   }
+  function stopCamera() {
+    if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+    $("cameraVideo").srcObject = null;
+    $("cameraModal").hidden = true;
+    $("capturePhoto").disabled = true;
+  }
+  async function openCamera() {
+    $("cameraModal").hidden = false;
+    $("cameraHint").textContent = "カメラを起動しています…";
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $("cameraHint").textContent = "この環境では直接カメラを起動できません。写真選択を使ってください。";
+      return;
+    }
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1600 }, height: { ideal: 1200 } },
+        audio: false
+      });
+      $("cameraVideo").srcObject = cameraStream;
+      await $("cameraVideo").play();
+      $("cameraHint").textContent = "撮影したい教材を画面に合わせてください。";
+      $("capturePhoto").disabled = false;
+    } catch (error) {
+      console.warn("Camera unavailable:", error);
+      $("cameraHint").textContent = error.name === "NotAllowedError"
+        ? "カメラの使用が許可されませんでした。ブラウザのカメラ許可を確認するか、写真を選択してください。"
+        : "カメラを起動できませんでした。写真を選択してください。";
+    }
+  }
+  async function captureCurrentPhoto() {
+    const video = $("cameraVideo");
+    if (!video.videoWidth || !video.videoHeight) { showToast("カメラ映像を取得できません"); return; }
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+    canvas.width = Math.round(video.videoWidth*scale);
+    canvas.height = Math.round(video.videoHeight*scale);
+    canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/jpeg",.78));
+    if (!blob) { showToast("撮影した写真を処理できませんでした"); return; }
+    stopCamera();
+    const file = new File([blob],"study-photo.jpg",{type:"image/jpeg"});
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const input = $("materialPhoto");
+    input.files = transfer.files;
+    await pickImage(input);
+    navigate("create");
+  }
   $("homeUpload").addEventListener("click", () => $("homeFile").click());
-  $("homeCamera").addEventListener("click", () => $("homeCameraFile").click());
+  $("homeCamera").addEventListener("click", () => { navigate("create"); openCamera(); });
   $("homeFile").addEventListener("change", async e => { await pickImage(e.target); if(selectedImage) navigate("create"); });
   $("homeCameraFile").addEventListener("change", async e => { await pickImage(e.target); if(selectedImage) navigate("create"); });
   $("selectPhoto").addEventListener("click", () => $("materialPhoto").click());
-  $("takePhoto").addEventListener("click", () => $("cameraPhoto").click());
+  $("takePhoto").addEventListener("click", openCamera);
   $("materialPhoto").addEventListener("change", e => pickImage(e.target));
   $("cameraPhoto").addEventListener("change", e => pickImage(e.target));
+  $("closeCamera").addEventListener("click", stopCamera);
+  $("cameraModal").addEventListener("click",e=>{if(e.target===$("cameraModal"))stopCamera();});
+  $("capturePhoto").addEventListener("click",captureCurrentPhoto);
+  $("cameraFallback").addEventListener("click",()=>{stopCamera();$("materialPhoto").click();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("cameraModal").hidden)stopCamera();if(!$("detailModal").hidden)$("detailModal").hidden=true;}});
 
   function renderMaterials() {
     $("materialCount").textContent = materials.length;
@@ -109,7 +163,9 @@ import {
       empty.append(icon,strong,p); list.appendChild(empty); return;
     }
     filtered.forEach(material => {
-      const item=document.createElement("article"); item.className="material-item";
+      const item=document.createElement("article"); item.className="material-item material-clickable"; item.tabIndex=0; item.setAttribute("role","button"); item.setAttribute("aria-label",material.title+" の詳細を開く");
+      item.addEventListener("click",()=>openMaterialDetail(material));
+      item.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openMaterialDetail(material);}});
       if(material.image){const img=document.createElement("img");img.className="material-thumb";img.src=material.image;img.alt="";item.appendChild(img);}
       else{const thumb=document.createElement("div");thumb.className="material-thumb";thumb.textContent="▤";item.appendChild(thumb);}
       const info=document.createElement("div");info.className="material-info";
@@ -118,10 +174,32 @@ import {
       info.append(title,meta);
       if(material.text){const snippet=document.createElement("small");snippet.className="material-snippet";snippet.textContent=material.text;info.appendChild(snippet);}
       const del=document.createElement("button");del.className="delete-btn";del.textContent="削除";
-      del.addEventListener("click",async()=>{if(!confirm("この教材を削除しますか？"))return;try{if(currentUser)await deleteDoc(doc(db,"users",currentUser.uid,"materials",material.id));else{materials=materials.filter(m=>m.id!==material.id);saveLocal();renderMaterials();}showToast("教材を削除しました");}catch(e){showToast("削除できませんでした。通信を確認してください");}});
+      del.addEventListener("click",async(e)=>{e.stopPropagation();if(!confirm("この教材を削除しますか？"))return;try{if(currentUser)await deleteDoc(doc(db,"users",currentUser.uid,"materials",material.id));else{materials=materials.filter(m=>m.id!==material.id);saveLocal();renderMaterials();}showToast("教材を削除しました");}catch(e){showToast("削除できませんでした。通信を確認してください");}});
       item.append(info,del);list.appendChild(item);
     });
   }
+  function openMaterialDetail(material) {
+    $("detailTitle").textContent = material.title || "教材の詳細";
+    const area = $("detailContent"); area.replaceChildren();
+    const meta = document.createElement("p"); meta.className="detail-meta";
+    meta.textContent = [material.subject,material.unit].filter(Boolean).join(" ・ ") || "教科・単元未設定";
+    area.appendChild(meta);
+    if (material.image) {
+      const image = document.createElement("img"); image.className="detail-image";
+      image.src=material.image; image.alt=material.title+" の教材写真"; area.appendChild(image);
+    }
+    const label = document.createElement("h3"); label.className="detail-section-title"; label.textContent="教材の文章・メモ";
+    const body = document.createElement("p"); body.className="detail-text";
+    body.textContent = material.text?.trim() || "文章・メモはまだ登録されていません。";
+    area.append(label,body);
+    const date = document.createElement("small"); date.className="detail-date";
+    date.textContent = material.createdAt ? "登録日："+new Intl.DateTimeFormat("ja-JP",{dateStyle:"medium"}).format(new Date(material.createdAt)) : "";
+    area.appendChild(date);
+    $("detailModal").hidden=false;
+  }
+  $("closeDetail").addEventListener("click",()=>$("detailModal").hidden=true);
+  $("detailCloseButton").addEventListener("click",()=>$("detailModal").hidden=true);
+  $("detailModal").addEventListener("click",e=>{if(e.target===$("detailModal"))$("detailModal").hidden=true;});
   function saveLocal(){try{localStorage.setItem(LOCAL_KEY,JSON.stringify(materials));}catch(e){showToast("端末内の保存容量が不足しています");}}
   $("materialSearch").addEventListener("input",renderMaterials);
 
