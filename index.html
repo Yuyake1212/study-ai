@@ -117,6 +117,21 @@
       <footer class="footer"><span>STUDY AI</span><span>自分のペースで、一歩ずつ。</span></footer>
     </main>
   </div>
+  <div class="modal-backdrop" id="cameraModal" hidden>
+    <section class="dialog camera-dialog" role="dialog" aria-modal="true" aria-labelledby="cameraTitle">
+      <div class="dialog-head"><div><p class="eyebrow">CAMERA</p><h2 id="cameraTitle">教材を撮影</h2></div><button class="dialog-close" id="closeCamera" aria-label="閉じる">×</button></div>
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <p class="dialog-hint" id="cameraHint">カメラを起動しています…</p>
+      <div class="dialog-actions"><button class="secondary-btn" id="cameraFallback">写真を選択する</button><button class="primary-btn" id="capturePhoto" disabled>撮影する</button></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="detailModal" hidden>
+    <section class="dialog detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="dialog-head"><div><p class="eyebrow">MATERIAL DETAILS</p><h2 id="detailTitle">教材の詳細</h2></div><button class="dialog-close" id="closeDetail" aria-label="閉じる">×</button></div>
+      <div id="detailContent"></div>
+      <div class="dialog-actions"><button class="secondary-btn" id="detailCloseButton">閉じる</button></div>
+    </section>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./js/app.js"></script>
 </body>
