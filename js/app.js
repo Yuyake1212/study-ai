@@ -171,7 +171,7 @@ import {
       } else {
         const field = $("materialText");
         field.value = field.value.trim()
-          ? field.value.trim() + "\\n\\n" + recognized
+          ? field.value.trim() + "\n\n" + recognized
           : recognized;
         status.textContent = "読み取り完了。文章を確認・編集してください";
         showToast("写真から文字を読み取りました");
