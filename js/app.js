@@ -11,7 +11,7 @@ import {
   const pages = ["home","materials","create","practice","exam","analysis","settings"];
   const titles = {home:"ホーム",materials:"教材ライブラリ",create:"教材を作成",practice:"ミニテスト",exam:"定期テスト対策",analysis:"学習分析",settings:"設定"};
   const $ = id => document.getElementById(id);
-  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer, cameraStream = null, ocrWorker = null, ocrBusy = false;
+  let materials = [], selectedImage = "", currentUser = null, stopMaterials = null, toastTimer, cameraStream = null, ocrWorker = null, ocrBusy = false, ocrLibraryPromise = null;
   const LOCAL_KEY = "study-ai-materials-v1";
 
   function showToast(message) {
@@ -138,26 +138,59 @@ import {
     await pickImage(input);
     navigate("create");
   }
+  function loadOCRLibrary() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (ocrLibraryPromise) return ocrLibraryPromise;
+    ocrLibraryPromise = new Promise((resolve, reject) => {
+      const urls = [
+        "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+        "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"
+      ];
+      let index = 0;
+      const attempt = () => {
+        if (window.Tesseract) return resolve(window.Tesseract);
+        if (index >= urls.length) return reject(new Error("OCRライブラリを読み込めません。通信制限や広告ブロック設定を確認してください。"));
+        const script = document.createElement("script");
+        script.src = urls[index++];
+        script.async = true;
+        script.onload = () => window.Tesseract
+          ? resolve(window.Tesseract)
+          : attempt();
+        script.onerror = attempt;
+        document.head.appendChild(script);
+      };
+      attempt();
+    }).catch(error => {
+      ocrLibraryPromise = null;
+      throw error;
+    });
+    return ocrLibraryPromise;
+  }
   async function runOCR() {
-    if (!selectedImage || ocrBusy) return;
-    if (!window.Tesseract) {
-      showToast("OCRライブラリを読み込めませんでした。ページを再読み込みしてください");
+    if (ocrBusy) return;
+    if (!selectedImage) {
+      $("ocrStatus").textContent = "先に教材の写真を撮影するか、選択してください";
+      showToast("先に写真を追加してください");
       return;
     }
     const button = $("ocrButton");
     const status = $("ocrStatus");
     ocrBusy = true;
     button.disabled = true;
-    button.textContent = "読み取り中…";
-    status.textContent = "OCRエンジンを準備しています…";
+    button.textContent = "準備中…";
+    status.textContent = "OCRライブラリを読み込んでいます…";
     try {
+      const Tesseract = await loadOCRLibrary();
       if (!ocrWorker) {
-        ocrWorker = await window.Tesseract.createWorker("jpn+eng", 1, {
+        status.textContent = "日本語・英語の認識データを準備しています…";
+        ocrWorker = await Tesseract.createWorker("jpn+eng", 1, {
           logger: message => {
             if (message.status === "loading language traineddata") {
               status.textContent = "日本語データを読み込んでいます… " + Math.round((message.progress || 0) * 100) + "%";
             } else if (message.status === "initializing tesseract") {
               status.textContent = "文字認識エンジンを初期化しています…";
+            } else if (message.status === "recognizing text") {
+              status.textContent = "文字を解析しています… " + Math.round((message.progress || 0) * 100) + "%";
             }
           }
         });
@@ -171,7 +204,7 @@ import {
       } else {
         const field = $("materialText");
         field.value = field.value.trim()
-          ? field.value.trim() + "\n\n" + recognized
+          ? field.value.trim() + "\\n\\n" + recognized
           : recognized;
         status.textContent = "読み取り完了。文章を確認・編集してください";
         showToast("写真から文字を読み取りました");
@@ -179,8 +212,8 @@ import {
       }
     } catch (error) {
       console.error("OCR error:", error);
-      status.textContent = "読み取りに失敗しました。通信を確認して再試行してください";
-      showToast("OCRに失敗しました。時間をおいて再試行してください");
+      status.textContent = error.message || "読み取りに失敗しました。通信を確認してください";
+      showToast(error.message || "OCRに失敗しました。通信を確認してください");
     } finally {
       ocrBusy = false;
       button.disabled = !selectedImage;
