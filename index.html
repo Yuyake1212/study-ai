@@ -56,7 +56,7 @@
             <p class="muted">教科書・ノート・プリントを取り込んで、あなただけの学習教材に。</p>
             <div class="photo-actions"><button class="upload-drop" id="homeCamera"><span class="upload-symbol">◎</span><strong>カメラで撮影</strong><small>スマホではカメラが起動します</small></button><button class="upload-drop" id="homeUpload"><span class="upload-symbol">↑</span><strong>写真を選択</strong><small>JPG・PNG・WEBP</small></button></div>
             <input type="file" id="homeFile" accept="image/*" hidden><input type="file" id="homeCameraFile" accept="image/*" capture="environment" hidden>
-            <div class="inline-note">写真の解析・問題生成機能は、AI接続の段階で追加します。</div>
+            <div class="inline-note">写真から文字を読み取るOCR機能を利用できます。</div>
           </section>
           <section class="panel quick-panel">
             <div class="section-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>学習メニュー</h2></div></div>
@@ -82,7 +82,7 @@
             <div class="field-grid"><div><label class="field-label" for="materialSubject">教科</label><select class="form-input" id="materialSubject"><option value="">教科を選択</option><option>国語</option><option>数学</option><option>英語</option><option>理科</option><option>社会</option><option>その他</option></select></div><div><label class="field-label" for="materialUnit">単元・範囲</label><input class="form-input" id="materialUnit" placeholder="例：一次関数"></div></div>
             <label class="field-label">教材の写真</label><div class="photo-actions"><button class="upload-drop large-drop" id="takePhoto"><span class="upload-symbol">◎</span><strong>カメラで撮影</strong><small>スマホではカメラが起動します</small></button><button class="upload-drop large-drop" id="selectPhoto"><span class="upload-symbol">↑</span><strong>写真を選択</strong><small>JPG・PNG・WEBP</small></button></div><input type="file" id="materialPhoto" accept="image/*" hidden><input type="file" id="cameraPhoto" accept="image/*" capture="environment" hidden>
             <div id="photoPreview" class="photo-preview" hidden></div>
-            <label class="field-label" for="materialText">教材の文章・メモ（あとからOCR/AIで自動入力予定）</label><textarea class="form-input material-textarea" id="materialText" rows="5" placeholder="重要な文章や授業のメモを保存できます。"></textarea>
+            <label class="field-label" for="materialText">教材の文章・メモ</label><div class="ocr-tools"><button class="secondary-btn" type="button" id="ocrButton" disabled>写真から文字を読み取る</button><span id="ocrStatus" class="ocr-status">写真を追加するとOCRを使えます</span></div><textarea class="form-input material-textarea" id="materialText" rows="7" placeholder="写真から読み取った文章や、授業のメモがここに入ります。"></textarea><p class="form-hint">OCRは端末内のブラウザで処理します。初回は日本語データの読み込みに時間がかかる場合があります。</p>
             <div class="form-actions"><button class="secondary-btn" data-page="materials">キャンセル</button><button class="primary-btn" id="saveMaterial">教材を保存</button></div>
             <p class="form-hint">ログイン中はFirestoreに保存され、同じアカウントで別の端末からも確認できます。写真は容量を小さくして保存します。</p>
           </section>
@@ -111,7 +111,7 @@
             <button class="secondary-btn" id="signOutButton">ログアウト</button>
           </div>
           <div class="settings-row"><span>アプリ名</span><strong>STUDY AI</strong></div>
-          <div class="settings-row"><span>バージョン</span><strong>0.3.0 — 写真撮影・教材クラウド保存</strong></div>
+          <div class="settings-row"><span>バージョン</span><strong>0.5.0 — 写真OCR・教材クラウド保存</strong></div>
         </div></section>
 
       <footer class="footer"><span>STUDY AI</span><span>自分のペースで、一歩ずつ。</span></footer>
@@ -133,6 +133,7 @@
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
